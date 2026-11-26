@@ -1,0 +1,25 @@
+name: Availability check
+on:
+  schedule:
+    - cron: '3,13,23,33,43,53 * * * *'
+  workflow_dispatch:
+permissions: {}
+concurrency:
+  group: availability-check
+  cancel-in-progress: false
+jobs:
+  health:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Check app health
+        env:
+          APP_URL: https://otklik-forum-agent.onrender.com
+        run: |
+          node --input-type=module <<'JS'
+          const base = new URL(process.env.APP_URL);
+          if (base.protocol !== 'https:' || !base.hostname.endsWith('.onrender.com') || base.username || base.password) throw new Error('Invalid app URL');
+          const response = await fetch(new URL('/healthz', base), { signal: AbortSignal.timeout(120000) });
+          if (!response.ok || (await response.json()).status !== 'ok') throw new Error('Health check failed');
+          console.log('App is responding');
+          JS
